@@ -1,0 +1,39 @@
+name: Flux RSS des salons
+
+on:
+  schedule:
+    - cron: "17 5 * * *"   # tous les jours à 05:17 UTC
+  workflow_dispatch:        # bouton « Run workflow »
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: flux-rss
+
+jobs:
+  generer:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.publication.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: pip install requests beautifulsoup4
+      - run: python salons_rss.py
+      - name: Enregistrer le flux s'il a changé
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/feed.xml
+          git diff --cached --quiet || (git commit -m "Mise à jour du flux" && git push)
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: docs
+      - id: publication
+        uses: actions/deploy-pages@v5
